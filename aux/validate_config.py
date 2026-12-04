@@ -13,6 +13,10 @@ _REQUIRED_KEYS = {
     'start_time': ['year', 'month', 'day', 'hour', 'minute', 'second', 'sync'],
 }
 
+# Optional timeLimits keys for the day/night wait (may be 0 or negative)
+_DAY_NIGHT_KEYS = ('day_start_hour', 'day_end_hour',
+                   'night_wait_factor', 'utc_offset_hours')
+
 
 def validate_config(config):
     """Validate config dict. Returns list of error strings (empty = OK)."""
@@ -36,11 +40,30 @@ def validate_config(config):
             if isinstance(val, int) and val not in _VALID_GPIO_RANGE:
                 errors.append(f'Invalid GPIO {section}.{key}={val} (must be 0-28)')
 
-    # Validate timing limits are positive
+    # Validate timing limits are positive (day/night keys checked separately)
     if 'timeLimits' in config:
-        for key, val in config['timeLimits'].items():
+        limits = config['timeLimits']
+        for key, val in limits.items():
+            if key in _DAY_NIGHT_KEYS:
+                continue
             if isinstance(val, (int, float)) and val <= 0:
                 errors.append(f'Invalid timing {key}={val} (must be > 0)')
+
+        # Optional day/night schedule
+        start = limits.get('day_start_hour', 6)
+        end = limits.get('day_end_hour', 18)
+        if not (isinstance(start, int) and 0 <= start <= 23):
+            errors.append(f'Invalid day_start_hour={start} (must be 0-23)')
+        if not (isinstance(end, int) and 0 <= end <= 24):
+            errors.append(f'Invalid day_end_hour={end} (must be 0-24)')
+        if isinstance(start, int) and isinstance(end, int) and start >= end:
+            errors.append(f'day_start_hour={start} must be < day_end_hour={end}')
+        factor = limits.get('night_wait_factor', 3)
+        if not (isinstance(factor, int) and factor >= 1):
+            errors.append(f'Invalid night_wait_factor={factor} (must be int >= 1)')
+        offset = limits.get('utc_offset_hours', 0)
+        if not (isinstance(offset, int) and -12 <= offset <= 14):
+            errors.append(f'Invalid utc_offset_hours={offset} (must be -12..14)')
 
     # Check id_sensor exists
     if 'id_sensor' not in config:

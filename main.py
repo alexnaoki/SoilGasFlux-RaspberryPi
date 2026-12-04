@@ -47,6 +47,36 @@ def wait_with_wdt(wdt, seconds, display=None, msg=None):
             display_msg(display, f'{msg} {s + 1}/{seconds}')
 
 
+def is_daytime(clock_rtc, day_start=6, day_end=18, utc_offset=0):
+    """Return True if the RTC hour is within [day_start, day_end).
+
+    The DS1307 is set in UTC, so *utc_offset* (hours) converts to local
+    time. If the RTC cannot be read, assume daytime (shorter wait).
+    """
+    try:
+        hour = (clock_rtc.datetime().hour + utc_offset) % 24
+    except Exception as e:
+        logging_error.log_exception_to_file(f"RTC (day/night): {e}", '/sd/error.log')
+        return True
+    return day_start <= hour < day_end
+
+
+def wait_day_night_with_wdt(wdt, clock_rtc, seconds, display=None,
+                            day_start=6, day_end=18, night_factor=3,
+                            utc_offset=0):
+    """Wait *seconds* during the day, or *seconds* x *night_factor* at night.
+
+    The time of day is checked once, when the wait starts. The watchdog is
+    fed every second (via wait_with_wdt).
+    """
+    if is_daytime(clock_rtc, day_start, day_end, utc_offset):
+        total, msg = seconds, 'Day wait'
+    else:
+        total, msg = seconds * night_factor, 'Night wait'
+    print(f'{msg}: {total} s')
+    wait_with_wdt(wdt, total, display, msg)
+
+
 def fmt_dt(dt):
     """Return 'YYYY-MM-DD_HH-MM-SS' from an RTC datetime object."""
     return f'{dt.year}-{dt.month:02}-{dt.day:02}_{dt.hour:02}-{dt.minute:02}-{dt.second:02}'
@@ -461,6 +491,11 @@ print('Finish initial opening')
 max_close = config['timeLimits']['maxTime_chamber_CLOSE']
 measurement_repeat = config['timeLimits']['measurement_repeat']
 max_open = config['timeLimits']['maxTime_chamber_OPEN']
+# Day/night schedule for the long open period (optional config keys)
+day_start = config['timeLimits'].get('day_start_hour', 6)
+day_end = config['timeLimits'].get('day_end_hour', 18)
+night_factor = config['timeLimits'].get('night_wait_factor', 3)
+utc_offset = config['timeLimits'].get('utc_offset_hours', 0)
 sensor_id = config['id_sensor']
 
 print('Starting main loop')
@@ -630,4 +665,6 @@ while True:
 
     # --- Long open period between cycles ---
     relay01.value(0)
-    wait_with_wdt(wdt, max_open, display, 'Full wait')
+    wait_day_night_with_wdt(wdt, clock_rtc, max_open, display,
+                            day_start=day_start, day_end=day_end,
+                            night_factor=night_factor, utc_offset=utc_offset)

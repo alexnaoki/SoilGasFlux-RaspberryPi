@@ -41,14 +41,19 @@ def create_config_file(utc_now):
     limits = {'maxTime_motor_ON': 1*60, 
               'maxTime_chamber_CLOSE': 120, 
               'maxTime_chamber_OPEN': 20*60,
-              'measurement_repeat': 3,
+              'measurement_repeat': 1,
               'measurement_wait_inbetween': 120,
+              # Day/night schedule for the long open period (maxTime_chamber_OPEN)
+              'day_start_hour': 6,      # daytime starts at this hour (local time)
+              'day_end_hour': 18,       # daytime ends at this hour (local time)
+              'night_wait_factor': 3,   # night wait = maxTime_chamber_OPEN * factor
+              'utc_offset_hours': 0,    # RTC is UTC; Switzerland: 1 (CET) / 2 (CEST)
               }
     
     # Set Pico RTC to the provided UTC time
     start_time = _get_system_time(utc_now)
     
-    id_sensor = 'sensor03'
+    id_sensor = 'Kerzers_4-2'
     ####################
     
     
@@ -70,4 +75,4 @@ def create_config_file(utc_now):
 
 if __name__ == '__main__':
     # Pass current UTC time: (year, month, day, hour, minute, second)
-    create_config_file(utc_now=(2026, 3, 25, 19, 29, 0))
+    create_config_file(utc_now=(2026, 11, 24, 14,14, 0))
